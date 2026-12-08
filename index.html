@@ -1101,11 +1101,13 @@ function dfItems(){var m={},c=Object.assign({},S.cfg);delete c.pin;delete c.salt
 (S.docs||[]).forEach(function(d){if(d&&d.id!==undefined&&d.id!=='')m['doc:'+d.id]={tipo:'doc',id:String(d.id),dados:d}});
 (S.cli||[]).forEach(function(c){var k=c&&c.n&&String(c.n).trim().toLowerCase();if(k)m['cli:'+k]={tipo:'cli',id:k,dados:c}});return m}
 /* regista o que mudou (e quando) comparando com a última cópia conhecida */
+/* definições sem dados da empresa: um aparelho novo nunca as pode impor à nuvem */
+function dfBlank(c){return !c||!['n','nuit','ad','tel','em','bk','logo','sig'].some(function(k){return c[k]})}
 function dfScan(){var M=DF.meta,cur=dfItems(),now=dfNow(),k,hh,usr=DF.user||M.user||'',ed=0;
 for(k in cur){hh=hd(cur[k].dados);cur[k].h=hh;if(M.l[k]!==hh){M.l[k]=hh;M.p[k]=now;if(cur[k].tipo==='doc'&&usr){cur[k].dados.ed={u:usr,t:now};ed=1}}}
-for(k in M.l){if(!cur[k]&&M.l[k]!==null){M.l[k]=null;M.p[k]=now}}if(ed)dfPersist();return cur}
+for(k in M.l){if(!cur[k]&&M.l[k]!==null){M.l[k]=null;M.p[k]=now}}if(M.h['cfg:main']===undefined)M.p['cfg:main']=0;if(ed)dfPersist();return cur}
 function dfDirty(cur){var M=DF.meta,out=[],k,h,c,ix;
-for(k in M.l){h=M.h[k]===undefined?null:M.h[k];if(M.l[k]!==h){c=cur[k];ix=k.indexOf(':');
+for(k in M.l){h=M.h[k]===undefined?null:M.h[k];if(k==='cfg:main'&&M.h[k]===undefined&&cur[k]&&dfBlank(cur[k].dados))continue;if(M.l[k]!==h){c=cur[k];ix=k.indexOf(':');
 if(c)out.push({key:k,hash:M.l[k],it:{tipo:c.tipo,id:c.id,dados:c.dados,apagado:false,editado_em:M.p[k]||dfNow()}});
 else out.push({key:k,hash:null,it:{tipo:k.slice(0,ix),id:k.slice(ix+1),dados:null,apagado:true,editado_em:M.p[k]||dfNow()}})}}
 for(k in (S.seq||{})){var v=+S.seq[k]||0;if(v>(M.sq[k]||0))out.push({key:'seq:'+k,seq:v,it:{tipo:'seq',id:k,dados:{v:v},apagado:false,editado_em:dfNow()}})}
@@ -1128,6 +1130,7 @@ if(dirty&&(M.p[key]||0)>es)return 0;
 if(x.apagado){var r=dfDel(tp,id);delete M.h[key];delete M.l[key];delete M.p[key];return r?1:0}
 var d=x.dados;if(d===null||d===undefined)return 0;
 var hn=hd(d);
+if(tp==='cfg'&&dfBlank(d)&&!dfBlank(S.cfg)){M.h[key]=hn;M.l[key]=hd(dfItems()[key].dados);M.p[key]=Math.max(es+1,dfNow());return 0}
 if(loc===hn){M.h[key]=hn;M.p[key]=Math.max(M.p[key]||0,es);return 0}
 dfPut(tp,id,d);if(tp==='cfg'){var c=Object.assign({},S.cfg);delete c.pin;delete c.salt;hn=h53(cj(c))}M.h[key]=hn;M.l[key]=hn;M.p[key]=es;return 1}
 async function dfPull(){var M=DF.meta,ch=0,cur=M.since,last=null,ag=0;
