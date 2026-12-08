@@ -485,6 +485,18 @@ body:has(#mo) .sup-fab,body:has(#mo2) .sup-fab,body:has(#tr) .sup-fab{display:no
 /* Janelas (formulários) adaptadas: ocupam melhor ecrãs grandes e médios */
 @media(min-width:1024px){.md{max-width:980px}}
 @media(min-width:601px) and (max-width:1023px){.md{max-width:min(760px,96vw)}}
+/* Clientes (telemóvel): linhas compactas, nome e contactos numa linha e botões à direita */
+@media(max-width:600px){
+#v[data-t="cli"] .row{display:flex!important;align-items:center;gap:8px;padding:6px 2px!important}
+#v[data-t="cli"] .row>div:first-child{flex:1;min-width:0}
+#v[data-t="cli"] .row>div:first-child b{display:block;font-size:.9rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#v[data-t="cli"] .row br{display:none}
+#v[data-t="cli"] .row small{display:block;font-size:.72rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#v[data-t="cli"] .row .ac{display:flex!important;flex:none;width:auto;gap:4px;margin:0;padding:0;background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#v[data-t="cli"] .row .ac .b.m{min-height:34px!important;min-width:40px;padding:4px 10px!important;flex-direction:row;font-size:.72rem!important}
+}
+/* Telemóvel: o botão de licenças (modo programador) só aparece antes do login, para não tapar o botão Início */
+@media(max-width:600px){body.in .dev-fab{display:none!important}}
 </style></head><body>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div id="lo" class="lo"><div class="as"><aside class="ash" aria-label="Funcionalidades"><div class="abg"><i></i>Documentos profissionais em A4</div><h1 class="att">Documentos sem complicação<span>em poucos minutos.</span></h1><p class="asb">Crie cotações, facturas, recibos, contratos e documentos jurídicos, guarde os seus clientes e partilhe por WhatsApp ou email.</p><div class="ag"><div class="ac"><div class="ai">🧾</div><div><b>Cotações & Facturas</b><small>Com IVA, numeração automática e logótipo da sua empresa.</small></div></div><div class="ac"><div class="ai">✅</div><div><b>Recibos</b><small>Uma factura passa a recibo com um toque.</small></div></div><div class="ac"><div class="ai">📜</div><div><b>Contratos & Declarações</b><small>Modelos jurídicos prontos a preencher.</small></div></div><div class="ac"><div class="ai">👥</div><div><b>Clientes</b><small>Guarde os dados e reutilize em cada documento.</small></div></div></div></aside>
@@ -1103,7 +1115,8 @@ let PC={};
 function prep(d){PC={id:d.id,f:null,p:mkPdf(d).then(b=>PC.f=new File([b],pdfName(d),{type:'application/pdf'}))};PC.p.catch(()=>{})}
 function shareDoc(id){
  const d=S.docs.find(x=>x.id==id);if(!d)return;prep(d);
- modal('Partilhar · '+E(d.no),'<p class="mu" style="font-size:.85rem;margin-top:0">O documento é enviado em PDF. No telemóvel abre a lista de partilha; no computador o PDF é descarregado para anexar.</p><div style="display:grid;gap:8px"><button class="b" onclick="doShare(\''+id+'\',\'wa\')">💬 WhatsApp</button><button class="b" onclick="doShare(\''+id+'\',\'em\')">✉️ Email</button><button class="b" onclick="doShare(\''+id+'\',\'dl\')">⬇️ Baixar PDF</button></div>',{cl:'Fechar'});
+ modal('Partilhar · '+E(d.no),'<p class="mu" style="font-size:.85rem;margin-top:0">O WhatsApp não permite abrir a conversa e anexar o PDF ao mesmo tempo. Com o número do cliente, a conversa abre já no contacto e o PDF é descarregado para anexar (📎 Documento). Com “PDF anexado”, o PDF e a mensagem seguem prontos e escolhe o contacto no WhatsApp.</p><div style="display:grid;gap:8px">'+(waNum(d.ctl||(d.pp&&d.pp.tel))?'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'wac\')">💬 WhatsApp do cliente · '+E(d.ctl||(d.pp&&d.pp.tel))+'</button><button class="b s shb" disabled onclick="doShare(\''+id+'\',\'wa\')">💬 WhatsApp com PDF anexado (escolher contacto)</button>':'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'wa\')">💬 WhatsApp</button>')+'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'em\')">✉️ Email</button><button class="b shb" disabled onclick="doShare(\''+id+'\',\'dl\')">⬇️ Baixar PDF</button></div><p class="mu shn" style="font-size:.78rem;margin:8px 0 0">A preparar o PDF…</p>',{cl:'Fechar'});
+ const rdy=()=>{document.querySelectorAll('#mo .shb').forEach(b=>b.disabled=false);const n=document.querySelector('#mo .shn');if(n)n.remove()};PC.p.then(rdy,rdy);
 }
 function dlFile(f){const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
 /* número do cliente em formato internacional para wa.me (Moçambique por omissão) */
@@ -1114,11 +1127,12 @@ async function doShare(id,how){
  if(how=='dl'){dlFile(f);toast('PDF descarregado: '+f.name);return}
  const t=TY[d.t].n+' '+d.no,ln=(d.cn?'Para: '+d.cn+'\n':'')+((d.t!='CTR'&&d.t!='JUR')||+d.val?'Total: '+m(calc(d).tot)+'\n':''),from=S.cfg.n?'\n'+S.cfg.n:'';
  const txt='Olá, segue em anexo: '+t+'.\n'+ln+'Obrigado.'+from;
- const wn=how=='wa'?waNum(d.ctl||(d.pp&&d.pp.tel)):'';
- if(wn){dlFile(f);window.open('https://wa.me/'+wn+'?text='+encodeURIComponent(txt),'_blank');toast('PDF descarregado: anexe-o na conversa do WhatsApp');return}
+ const wn=(how=='wa'||how=='wac')?waNum(d.ctl||(d.pp&&d.pp.tel)):'';
+ if(how=='wac'&&wn){dlFile(f);location.href='https://wa.me/'+wn+'?text='+encodeURIComponent(txt);toast('PDF descarregado: no WhatsApp toque em 📎 › Documento e escolha-o');return}
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:t,text:txt});return}catch(e){if(e&&e.name=='AbortError')return}}
+ if(wn){dlFile(f);window.open('https://wa.me/'+wn+'?text='+encodeURIComponent(txt),'_blank');toast('PDF descarregado: anexe-o na conversa do WhatsApp');return}
  dlFile(f);
- if(how=='wa'){window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
+ if(how=='wa'||how=='wac'){window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
  else location.href='mailto:?subject='+encodeURIComponent(t+(S.cfg.n?' – '+S.cfg.n:''))+'&body='+encodeURIComponent(txt);
  toast('PDF descarregado: anexe-o à mensagem');
 }
