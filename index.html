@@ -1115,7 +1115,8 @@ let PC={};
 function prep(d){PC={id:d.id,f:null,p:mkPdf(d).then(b=>PC.f=new File([b],pdfName(d),{type:'application/pdf'}))};PC.p.catch(()=>{})}
 function shareDoc(id){
  const d=S.docs.find(x=>x.id==id);if(!d)return;prep(d);
- modal('Partilhar · '+E(d.no),'<p class="mu" style="font-size:.85rem;margin-top:0">O WhatsApp não permite abrir a conversa e anexar o PDF ao mesmo tempo. Com o número do cliente, a conversa abre já no contacto e o PDF é descarregado para anexar (📎 Documento). Com “PDF anexado”, o PDF e a mensagem seguem prontos e escolhe o contacto no WhatsApp.</p><div style="display:grid;gap:8px">'+(waNum(d.ctl||(d.pp&&d.pp.tel))?'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'wac\')">💬 WhatsApp do cliente · '+E(d.ctl||(d.pp&&d.pp.tel))+'</button><button class="b s shb" disabled onclick="doShare(\''+id+'\',\'wa\')">💬 WhatsApp com PDF anexado (escolher contacto)</button>':'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'wa\')">💬 WhatsApp</button>')+'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'em\')">✉️ Email</button><button class="b shb" disabled onclick="doShare(\''+id+'\',\'dl\')">⬇️ Baixar PDF</button></div><p class="mu shn" style="font-size:.78rem;margin:8px 0 0">A preparar o PDF…</p>',{cl:'Fechar'});
+ const tel=d.ctl||(d.pp&&d.pp.tel),cli=waNum(tel);
+ modal('Partilhar · '+E(d.no),'<p class="mu" style="font-size:.85rem;margin-top:0">O PDF segue anexado com a mensagem: escolha o WhatsApp e depois o contacto.'+(cli?' O número do cliente é copiado para o poder colar na pesquisa.':'')+' Se este aparelho não permitir anexar, o PDF é descarregado para o anexar na conversa.</p><div style="display:grid;gap:8px"><button class="b shb" disabled onclick="doShare(\''+id+'\',\'wa\')">💬 WhatsApp'+(cli?' do cliente · '+E(tel):'')+'</button>'+'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'em\')">✉️ Email</button><button class="b shb" disabled onclick="doShare(\''+id+'\',\'dl\')">⬇️ Baixar PDF</button></div><p class="mu shn" style="font-size:.78rem;margin:8px 0 0">A preparar o PDF…</p>',{cl:'Fechar'});
  const rdy=()=>{document.querySelectorAll('#mo .shb').forEach(b=>b.disabled=false);const n=document.querySelector('#mo .shn');if(n)n.remove()};PC.p.then(rdy,rdy);
 }
 function dlFile(f){const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
@@ -1127,12 +1128,14 @@ async function doShare(id,how){
  if(how=='dl'){dlFile(f);toast('PDF descarregado: '+f.name);return}
  const t=TY[d.t].n+' '+d.no,ln=(d.cn?'Para: '+d.cn+'\n':'')+((d.t!='CTR'&&d.t!='JUR')||+d.val?'Total: '+m(calc(d).tot)+'\n':''),from=S.cfg.n?'\n'+S.cfg.n:'';
  const txt='Olá, segue em anexo: '+t+'.\n'+ln+'Obrigado.'+from;
- const wn=(how=='wa'||how=='wac')?waNum(d.ctl||(d.pp&&d.pp.tel)):'';
- if(how=='wac'&&wn){dlFile(f);location.href='https://wa.me/'+wn+'?text='+encodeURIComponent(txt);toast('PDF descarregado: no WhatsApp toque em 📎 › Documento e escolha-o');return}
- if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:t,text:txt});return}catch(e){if(e&&e.name=='AbortError')return}}
+ const wn=how=='wa'?waNum(d.ctl||(d.pp&&d.pp.tel)):'';
+ if(navigator.canShare&&navigator.canShare({files:[f]})){
+  if(wn&&navigator.clipboard){navigator.clipboard.writeText('+'+wn).then(()=>toast('Número do cliente copiado: +'+wn),()=>{})}
+  try{await navigator.share({files:[f],title:t,text:txt});return}catch(e){if(e&&e.name=='AbortError')return;if(e&&e.name=='NotAllowedError'){toast('Toque novamente no botão para partilhar');return}}
+ }
  if(wn){dlFile(f);window.open('https://wa.me/'+wn+'?text='+encodeURIComponent(txt),'_blank');toast('PDF descarregado: anexe-o na conversa do WhatsApp');return}
  dlFile(f);
- if(how=='wa'||how=='wac'){window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
+ if(how=='wa'){window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
  else location.href='mailto:?subject='+encodeURIComponent(t+(S.cfg.n?' – '+S.cfg.n:''))+'&body='+encodeURIComponent(txt);
  toast('PDF descarregado: anexe-o à mensagem');
 }
