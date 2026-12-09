@@ -1095,7 +1095,7 @@ async function mkPdf(d){
  const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(new Error('render'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
  const js=[];
  for(let p=0;p<pages;p++){const c=document.createElement('canvas');c.width=PW*2;c.height=PH*2;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,p*PH,PW,PH,0,0,c.width,c.height);
-  const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));if(!bl)throw new Error('canvas');js.push({w:c.width,h:c.height,data:new Uint8Array(await bl.arrayBuffer())})}
+  const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));if(!bl)throw new Error('canvas');js.push({w:c.width,h:c.height,data:new Uint8Array(await bl.arrayBuffer())});c.width=c.height=0}
  return pdfBlob(js);
 }
 function pdfBlob(js){
@@ -1116,21 +1116,24 @@ function prep(d){PC={id:d.id,f:null,p:mkPdf(d).then(b=>PC.f=new File([b],pdfName
 function shareDoc(id){
  const d=S.docs.find(x=>x.id==id);if(!d)return;prep(d);
  const tel=d.ctl||(d.pp&&d.pp.tel),cli=waNum(tel);
- modal('Partilhar · '+E(d.no),'<p class="mu" style="font-size:.85rem;margin-top:0">O PDF segue anexado com a mensagem: escolha a aplicação e depois o contacto. A mensagem também é copiada: se não aparecer com o PDF, cole-a na conversa. Se este aparelho não permitir anexar, o PDF é descarregado para o anexar na conversa.</p><div style="display:grid;gap:8px"><button class="b shb" disabled onclick="doShare(\''+id+'\',\'wa\')">💬 WhatsApp'+(cli?' do cliente · '+E(tel):'')+'</button>'+'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'em\')">✉️ Email</button><button class="b shb" disabled onclick="doShare(\''+id+'\',\'dl\')">⬇️ Baixar PDF</button></div><p class="mu shn" style="font-size:.78rem;margin:8px 0 0">A preparar o PDF…</p>',{cl:'Fechar'});
+ modal('Partilhar · '+E(d.no),'<p class="mu" style="font-size:.85rem;margin-top:0"><b>WhatsApp com PDF</b> anexa o documento.'+(cli?' O número do cliente é copiado: cole-o na pesquisa do WhatsApp. <b>Conversa do cliente</b> abre o número dele, sem o PDF.':'')+'</p><div style="display:grid;gap:8px">'+'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'wa\')">📎 WhatsApp com PDF'+(cli?' · '+E(tel):'')+'</button>'+(cli?'<a class="b s" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/'+cli+'?text='+E(encodeURIComponent(msgDoc(d,false)))+'">💬 Conversa do cliente · '+E(tel)+' (só mensagem)</a>':'')+'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'em\')">✉️ Email</button><button class="b shb" disabled onclick="doShare(\''+id+'\',\'dl\')">⬇️ Baixar PDF</button></div><p class="mu shn" style="font-size:.78rem;margin:8px 0 0">A preparar o PDF…</p>',{cl:'Fechar'});
  const rdy=()=>{document.querySelectorAll('#mo .shb').forEach(b=>b.disabled=false);const n=document.querySelector('#mo .shn');if(n)n.remove()};PC.p.then(rdy,rdy);
 }
 function dlFile(f){const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
 /* número do cliente em formato internacional para wa.me (Moçambique por omissão) */
 function waNum(t){let n=String(t||'').replace(/\D/g,'').replace(/^00/,'');if(n.length==9&&n[0]=='8')n='258'+n;return n.length>=11?n:''}
+function msgDoc(d,anexo){
+ const t=TY[d.t].n+' '+d.no,ln=(d.cn?'Para: '+d.cn+'\n':'')+((d.t!='CTR'&&d.t!='JUR')||+d.val?'Total: '+m(calc(d).tot)+'\n':'');
+ return 'Olá, '+(anexo?'segue em anexo: ':'envio os dados de: ')+t+'.\n'+ln+'Obrigado.'+(S.cfg.n?'\n'+S.cfg.n:'');
+}
 async function doShare(id,how){
  const d=S.docs.find(x=>x.id==id);if(!d)return;
  let f;try{if(PC.id!=id)prep(d);f=PC.f||await PC.p}catch(e){toast('Não foi possível gerar o PDF. Use Ver › Imprimir / PDF.');return}
  if(how=='dl'){dlFile(f);toast('PDF descarregado: '+f.name);return}
- const t=TY[d.t].n+' '+d.no,ln=(d.cn?'Para: '+d.cn+'\n':'')+((d.t!='CTR'&&d.t!='JUR')||+d.val?'Total: '+m(calc(d).tot)+'\n':''),from=S.cfg.n?'\n'+S.cfg.n:'';
- const txt='Olá, segue em anexo: '+t+'.\n'+ln+'Obrigado.'+from;
+ const t=TY[d.t].n+' '+d.no,txt=msgDoc(d,true);
  const wn=how=='wa'?waNum(d.ctl||(d.pp&&d.pp.tel)):'';
  if(navigator.canShare&&navigator.canShare({files:[f]})){
-  if(navigator.clipboard){navigator.clipboard.writeText(txt).then(()=>toast('Mensagem copiada: se não aparecer com o PDF, cole-a'),()=>{})}
+  if(wn&&navigator.clipboard){navigator.clipboard.writeText('+'+wn).then(()=>toast('Número copiado: +'+wn+'. Cole-o na pesquisa do WhatsApp'),()=>{})}
   try{await navigator.share({files:[f],title:t,text:txt});return}catch(e){if(e&&e.name=='AbortError')return;if(e&&e.name=='NotAllowedError'){toast('Toque novamente no botão para partilhar');return}}
  }
  if(wn){dlFile(f);window.open('https://wa.me/'+wn+'?text='+encodeURIComponent(txt),'_blank');toast('PDF descarregado: anexe-o na conversa do WhatsApp');return}
