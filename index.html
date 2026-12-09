@@ -1116,7 +1116,7 @@ function prep(d){PC={id:d.id,f:null,p:mkPdf(d).then(b=>PC.f=new File([b],pdfName
 function shareDoc(id){
  const d=S.docs.find(x=>x.id==id);if(!d)return;prep(d);
  const tel=d.ctl||(d.pp&&d.pp.tel),cli=waNum(tel);
- modal('Partilhar · '+E(d.no),'<p class="mu" style="font-size:.85rem;margin-top:0"><b>WhatsApp com PDF</b> anexa o documento.'+(cli?' O número do cliente é copiado: cole-o na pesquisa do WhatsApp. <b>Conversa do cliente</b> abre o número dele, sem o PDF.':'')+'</p><div style="display:grid;gap:8px">'+'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'wa\')">📎 WhatsApp com PDF'+(cli?' · '+E(tel):'')+'</button>'+(cli?'<a class="b s" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/'+cli+'?text='+E(encodeURIComponent(msgDoc(d,false)))+'">💬 Conversa do cliente · '+E(tel)+' (só mensagem)</a>':'')+'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'em\')">✉️ Email</button><button class="b shb" disabled onclick="doShare(\''+id+'\',\'dl\')">⬇️ Baixar PDF</button></div><p class="mu shn" style="font-size:.78rem;margin:8px 0 0">A preparar o PDF…</p>',{cl:'Fechar'});
+ modal('Partilhar · '+E(d.no),'<p class="mu" style="font-size:.85rem;margin-top:0">'+(cli?'<b>Primeiro:</b> toque em 1, envie a mensagem para a conversa do cliente ficar no topo e volte aqui. <b>Depois:</b> toque em 2, escolha o WhatsApp e o cliente. O número também fica copiado.':'Toque no botão, escolha o WhatsApp e o contacto.')+' Se este aparelho não permitir anexar, o PDF é descarregado para o anexar na conversa.</p><div style="display:grid;gap:8px">'+(cli?'<a class="b" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/'+cli+'?text='+E(encodeURIComponent(msgDoc(d,false)))+'">1. 💬 Abrir conversa · '+E(tel)+'</a>':'')+'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'wa\')">'+(cli?'2. ':'')+'📎 Enviar PDF no WhatsApp</button>'+'<button class="b shb" disabled onclick="doShare(\''+id+'\',\'em\')">✉️ Email</button><button class="b shb" disabled onclick="doShare(\''+id+'\',\'dl\')">⬇️ Baixar PDF</button></div><p class="mu shn" style="font-size:.78rem;margin:8px 0 0">A preparar o PDF…</p>',{cl:'Fechar'});
  const rdy=()=>{document.querySelectorAll('#mo .shb').forEach(b=>b.disabled=false);const n=document.querySelector('#mo .shn');if(n)n.remove()};PC.p.then(rdy,rdy);
 }
 function dlFile(f){const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
@@ -1124,7 +1124,7 @@ function dlFile(f){const u=URL.createObjectURL(f),a=document.createElement('a');
 function waNum(t){let n=String(t||'').replace(/\D/g,'').replace(/^00/,'');if(n.length==9&&n[0]=='8')n='258'+n;return n.length>=11?n:''}
 function msgDoc(d,anexo){
  const t=TY[d.t].n+' '+d.no,ln=(d.cn?'Para: '+d.cn+'\n':'')+((d.t!='CTR'&&d.t!='JUR')||+d.val?'Total: '+m(calc(d).tot)+'\n':'');
- return 'Olá, '+(anexo?'segue em anexo: ':'envio os dados de: ')+t+'.\n'+ln+'Obrigado.'+(S.cfg.n?'\n'+S.cfg.n:'');
+ return 'Olá, '+(anexo?'segue em anexo: ':'envio a seguir o PDF de: ')+t+'.\n'+ln+'Obrigado.'+(S.cfg.n?'\n'+S.cfg.n:'');
 }
 async function doShare(id,how){
  const d=S.docs.find(x=>x.id==id);if(!d)return;
@@ -1703,4 +1703,33 @@ var pc=window.pickContact;if(pc)window.pickContact=async function(w){await pc(w)
     else if(e.key=='Enter'&&i>-1){e.preventDefault();e.stopImmediatePropagation();bs[i].click()}
     else if(e.key=='Escape'){e.stopPropagation();close()}},true);
 })();
-</script></body></html>
+</script><script>
+/* Ao actualizar a página (refresh), continuar onde estava */
+(function(){
+ var K='docfacil_onde',ready=false,old=null;
+ try{old=JSON.parse(sessionStorage.getItem(K)||'null')}catch(e){}
+ function inside(){return document.body.classList.contains('in')&&!!S}
+ function guardar(){
+  if(!ready||!inside())return;
+  try{var o={tab:tab,flt:flt,fst:fst,fpr:fpr,q:q,row:ROWO,y:window.scrollY,ed:null};
+   if(W&&document.querySelector('#mo #f_date')){var x=gd(false);if(x){if(W.items)x.items=W.items;o.ed={d:x,novo:WN}}}
+   sessionStorage.setItem(K,JSON.stringify(o))}catch(e){}
+ }
+ function repor(){
+  var o=old;old=null;ready=true;
+  if(!o||tab!=='home'||document.getElementById('mo'))return;
+  try{flt=o.flt;fst=o.fst;fpr=o.fpr;q=o.q;ROWO=o.row;
+   if(o.tab==='cfg')go('cfg');else{tab=o.tab;render();history.replaceState({tab:tab},'')}
+   if(o.ed&&o.tab!=='cfg')openDoc(o.ed.d,o.ed.novo);
+   setTimeout(function(){window.scrollTo(0,o.y||0)},50)}catch(e){}
+ }
+ var n=0,t=setInterval(function(){if(inside()){clearInterval(t);repor()}else if(++n>100){clearInterval(t);ready=true}},150);
+ addEventListener('pagehide',guardar);
+ document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')guardar()});
+ var sair=window.loOut;window.loOut=function(){ready=false;old=null;try{sessionStorage.removeItem(K)}catch(e){}
+  /* o botão Sair volta a activar o registo depois de novo login */
+  var w=setInterval(function(){if(!document.body.classList.contains('in')){clearInterval(w);var v=setInterval(function(){if(inside()){clearInterval(v);ready=true}},500)}},200);
+  return sair.apply(this,arguments)};
+})();
+</script>
+</body></html>
