@@ -625,7 +625,11 @@ html:root{--sub:#4dd8ff}
 @media(min-width:1024px) and (min-height:560px){
 #app>.tabs .sbl{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:8px;padding:12px 8px 6px;border-top:1px solid var(--bd);text-align:center;cursor:pointer;min-width:0}
 #app>.tabs .sbl img{display:block;max-width:100%;max-height:96px;object-fit:contain;background:transparent}
-#app>.tabs .sbl div{font-size:.82rem;font-weight:700;color:var(--tx);overflow-wrap:anywhere;line-height:1.25}
+#app>.tabs .sbl div{max-width:100%;overflow-wrap:anywhere;line-height:1.3}
+#app>.tabs .sbl .sbl-n{font-size:.82rem;font-weight:700;color:var(--tx);margin-top:8px}
+#app>.tabs .sbl .sbl-d{font-size:.74rem;color:var(--mu);margin-top:-5px}
+#app>.tabs{max-height:calc(100dvh - var(--hh,56px) - 28px);overflow-y:auto!important;scrollbar-width:thin}
+#app>.tabs>*{flex:none}
 body.sbl-on .hm .cd.hlc{display:none}
 }
 /* Itens guardados: tocar no item mostra Editar e Apagar */
@@ -645,6 +649,11 @@ body #app.w{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))!importan
 @media(min-width:1800px) and (min-height:800px){html{font-size:18px}}
 @media(max-height:760px){#lo{overflow-y:auto!important}#lo .as{height:auto!important;max-height:none!important;min-height:100%;margin:auto}#lo .lc{height:auto!important;max-height:none!important;overflow:visible!important;zoom:1!important}}
 #v[data-t="home"] .row{display:flex;align-items:center;gap:8px}#v[data-t="home"] .row .ac{display:flex!important;flex:none;width:auto}#v[data-t="home"] .row .st{opacity:1!important;color:#ffb4b4!important}
+/* Rodapé sempre no fim da página, mesmo com pouco conteúdo (não flutua) */
+body #app.w{box-sizing:border-box;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+#app>footer.dev{margin-top:auto;padding-top:18px}
+#app>.apv,#app>footer.dev{flex:none}
+@media(min-width:1024px) and (min-height:560px){body #app.w{display:grid;grid-template-rows:auto 1fr auto auto auto}}
 </style><style>/* ===== Desempenho ===== */
 body::before,body::after{animation:none!important;will-change:auto!important}
 body.in .lo,body.in .lo *,body.in .lo::before,body.in .lo::after{animation:none!important}
@@ -2352,7 +2361,10 @@ var pc=window.pickContact;if(pc)window.pickContact=async function(w){await pc(w)
 <script>
 /* ===== VERSÃO DO APP =====
    Em CADA atualização: aumentar APP_VERSION, acertar APP_DATE e acrescentar uma linha no TOPO de APP_CHANGES. */
-var APP_VERSION='1.8.4',APP_DATE='2026-12-10',APP_CHANGES=[
+var APP_VERSION='1.8.7',APP_DATE='2026-12-14',APP_CHANGES=[
+['1.8.7','2026-12-14','Menu lateral: passa a mostrar o NUIT da empresa.'],
+['1.8.6','2026-12-14','Computador: logótipo e dados da empresa emissora por baixo do menu lateral.'],
+['1.8.5','2026-12-14','O rodapé (Desenvolvido por e versão) fica sempre no fim da página.'],
 ['1.8.4','2026-12-10','Documentos no telemóvel: sem o símbolo do tipo e com o nome do cliente por baixo do número.'],
 ['1.8.3','2026-12-10','Início: no telemóvel a ordem é Resumo, Por receber, Impostos e Melhores clientes; no computador o Resumo aparece antes dos Impostos.'],
 ['1.8.2','2026-12-10','Todas as resoluções: faixa do cabeçalho em toda a largura, relatório de impostos compacto no telemóvel e botões flutuantes escondidos por baixo das janelas.'],
@@ -2397,13 +2409,15 @@ put();addEventListener('load',put);setTimeout(put,800);
 function sbl(){
  var n=document.querySelector('#app>.tabs');if(!n)return;
  var c=(typeof S!=='undefined'&&S&&S.cfg)||{},h=n.querySelector('.sbl');
- if(!c.logo){if(h)h.remove();document.body.classList.remove('sbl-on');return}
+ if(!c.logo&&!c.n){if(h)h.remove();document.body.classList.remove('sbl-on');return}
  if(!h){h=document.createElement('div');h.className='sbl';h.setAttribute('role','button');h.tabIndex=0;h.title='Início';
   h.onclick=function(){if(typeof go==='function')go('home')};
   h.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();h.click()}};n.appendChild(h)}
- var k=c.logo+'|'+(c.n||'');
- if(h.dataset.k!==k){h.dataset.k=k;h.textContent='';var i=document.createElement('img');i.alt=c.n||'Logótipo';i.src=c.logo;h.appendChild(i);
-  if(c.n){var t=document.createElement('div');t.textContent=c.n;h.appendChild(t)}}
+ var L=[['sbl-n',c.n],['sbl-d',c.nuit&&'NUIT: '+c.nuit],['sbl-d',c.ad],['sbl-d',c.tel&&'Tel.: '+c.tel],['sbl-d',c.em]].filter(function(x){return x[1]});
+ var k=JSON.stringify([c.logo,L]);
+ if(h.dataset.k!==k){h.dataset.k=k;h.textContent='';
+  if(c.logo){var i=document.createElement('img');i.alt=c.n||'Logótipo';i.src=c.logo;h.appendChild(i)}
+  L.forEach(function(x){var t=document.createElement('div');t.className=x[0];t.textContent=x[1];h.appendChild(t)})}
  document.body.classList.add('sbl-on')}
 var r=window.render;if(typeof r==='function')window.render=function(){var x=r.apply(this,arguments);try{sbl()}catch(e){}return x};
 addEventListener('load',function(){try{sbl()}catch(e){}});setTimeout(function(){try{sbl()}catch(e){}},800);setTimeout(function(){try{sbl()}catch(e){}},2500);
