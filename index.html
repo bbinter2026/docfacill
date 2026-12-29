@@ -1329,7 +1329,6 @@ S.seq={['COT'+y]:1,['FAT'+y]:2,['REC'+y]:1,['CTR'+y]:1,['JUR'+y]:1,['CV'+y]:1,['
 let BIP=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();BIP=e;const b=$('#ib');b&&(b.hidden=false)});
 addEventListener('appinstalled',()=>{const b=$('#ib');b&&(b.hidden=true);toast('DocFácil instalado')});
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 function inst(){if(BIP){BIP.prompt();BIP=null;const b=$('#ib');b&&(b.hidden=true);return}if(matchMedia('(display-mode:standalone)').matches||navigator.standalone){toast('O app já está instalado');return}modal('Instalar DocFácil','<p><b>Android (Chrome):</b> menu ⋮ → Instalar app / Adicionar ao ecrã inicial.</p><p><b>iPhone (Safari):</b> botão Partilhar → Adicionar ao ecrã principal.</p><p><b>Computador (Chrome ou Edge):</b> ícone de instalar na barra de endereço.</p>',{cl:'Fechar'})}
 function vApp(){return`<div class="cd"><b>Guia de uso</b><p class="mu" style="font-size:.85rem">Veja outra vez o passo a passo para criar e partilhar documentos.</p><button class="b s" onclick="tour(1)">Ver guia de uso</button></div><div class="cd"><b>Instalar app</b><p class="mu" style="font-size:.85rem">Instale o DocFácil no ecrã inicial para abrir como um app e usar mesmo sem internet. Os documentos, clientes e definições ficam guardados apenas neste aparelho, no navegador do utilizador.</p><button class="b" onclick="inst()">Instalar DocFácil</button></div>`}
@@ -2226,7 +2225,6 @@ window.lpSet=function(){
 var vs2=window.vSec;if(typeof vs2==='function')window.vSec=function(){return vs2()+'<div class="cd"><b>PIN de login</b><p class="mu" style="font-size:.85rem">Altere o PIN que o utilizador com sessão iniciada (por exemplo, <b>admin</b>) usa para entrar na aplicação.</p><button class="b" onclick="lpSet()">Alterar PIN de login</button></div>'};
 
 /* ---------- Modo offline: instalar como app e guardar o essencial ---------- */
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 
 try{render()}catch(e){}
 })();
@@ -2400,7 +2398,8 @@ var pc=window.pickContact;if(pc)window.pickContact=async function(w){await pc(w)
 <script>
 /* ===== VERSÃO DO APP =====
    Em CADA atualização: aumentar APP_VERSION, acertar APP_DATE e acrescentar uma linha no TOPO de APP_CHANGES. */
-var APP_VERSION='1.8.7',APP_DATE='2026-12-14',APP_CHANGES=[
+var APP_VERSION='1.8.8',APP_DATE='2026-12-29',APP_CHANGES=[
+['1.8.8','2026-12-29','Actualização automática do app instalado.'],
 ['1.8.7','2026-12-14','Menu lateral: passa a mostrar o NUIT da empresa.'],
 ['1.8.6','2026-12-14','Computador: logótipo e dados da empresa emissora por baixo do menu lateral.'],
 ['1.8.5','2026-12-14','O rodapé (Desenvolvido por e versão) fica sempre no fim da página.'],
@@ -2902,4 +2901,42 @@ var p=document.getElementById('print');p.innerHTML=t.innerHTML;p.style.display='
 #df-user span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:22ch}
 @media(max-width:600px){#app>header{flex-wrap:wrap!important}#app>header #df-user{order:9;flex:1 0 100%;font-size:.9rem}#app>header #df-user span{max-width:none;min-width:0}}
 @media print{#df-user{display:none}}</style>
+<script>
+/* ===== ACTUALIZAÇÃO AUTOMÁTICA ===== */
+(function(){
+ if(!/^https?:$/.test(location.protocol))return;
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){
+  r.update();document.addEventListener('visibilitychange',function(){if(!document.hidden)r.update().catch(function(){})})}).catch(function(){});
+
+ var nova=null,toque=0,K='docfacil_upd';
+ ['pointerdown','keydown','input','scroll'].forEach(function(n){addEventListener(n,function(){toque=Date.now()},{capture:true,passive:true})});
+
+ function livre(){
+  var a=document.activeElement;
+  if(document.querySelector('#mo,.md'))return false;            /* documento ou janela aberta */
+  if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false; /* a escrever */
+  if(typeof tab!=='undefined'&&tab==='cfg')return false;         /* nas Definições */
+  return Date.now()-toque>15000;
+ }
+ function aplicar(){
+  if(!nova||!navigator.onLine||!livre())return;
+  try{var u=JSON.parse(sessionStorage.getItem(K)||'null');
+   if(u&&u.v===nova&&Date.now()-u.t<600000)return; /* evita recarregar em ciclo */
+   sessionStorage.setItem(K,JSON.stringify({v:nova,t:Date.now()}))}catch(e){return}
+  location.reload();
+ }
+ function verificar(){
+  if(!navigator.onLine)return;
+  fetch('index.html?vchk='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
+   var m=t.match(/var APP_VERSION='([\d.]+)'/);
+   if(m){nova=m[1]!==APP_VERSION?m[1]:null;aplicar()}
+  }).catch(function(){});
+ }
+ addEventListener('load',verificar);
+ addEventListener('online',verificar);
+ document.addEventListener('visibilitychange',function(){if(!document.hidden){toque=0;verificar()}});
+ setInterval(verificar,5*60000);
+ setInterval(aplicar,5000);
+})();
+</script>
 </body></html>

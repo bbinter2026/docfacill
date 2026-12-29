@@ -1,17 +1,35 @@
-/* DocFácil · service worker: arranque offline e cache da biblioteca do Supabase */
-const V='docfacil-v2',SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
-const put=(r,res)=>{if(res&&(res.ok||res.type==='opaque'))caches.open(V).then(c=>c.put(r,res.clone())).catch(()=>{});return res};
-self.addEventListener('fetch',e=>{
-  const r=e.request,u=new URL(r.url);
-  if(r.method!=='GET')return;
-  if(u.hostname.endsWith('supabase.co'))return;               // a API nunca vai para a cache
-  if(r.mode==='navigate'){                                   // página: rede primeiro (4 s), senão a cópia guardada
-    e.respondWith(Promise.race([fetch(r).then(res=>put('index.html',res)),new Promise((_,j)=>setTimeout(j,4000))])
-      .catch(()=>caches.match('index.html').then(x=>x||caches.match('./')||Response.error())));
-    return}
-  const ok=u.origin===location.origin||['cdn.jsdelivr.net','unpkg.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname);
-  if(!ok)return;                                             // anúncios e outros: sem cache
-  e.respondWith(caches.match(r).then(hit=>{const net=fetch(r).then(res=>put(r,res)).catch(()=>hit);return hit||net}));
+/* DocFácil: internet primeiro para a página, cópia guardada quando não há ligação */
+const CACHE = 'docfacil-app-1';
+const BASE = ['index.html', 'manifest.webmanifest'];
+
+self.addEventListener('install', e => {
+  self.skipWaiting(); // activa logo, sem esperar que o app seja fechado
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(BASE.map(u =>
+    fetch(u, { cache: 'no-store' }).then(r => r.ok && c.put(u, r)).catch(() => {})))));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(ks => Promise.all(ks.filter(k => /docfacil/i.test(k) && k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', e => {
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.searchParams.has('vchk')) return; // verificação de versão: sempre pela internet
+
+  const page = req.mode === 'navigate';
+  const root = new URL('./', location).pathname;
+  const key = page && (url.pathname === root || url.pathname === root + 'index.html') ? 'index.html' : req;
+  const net = fetch(page ? req.url : req, { cache: 'no-cache' }).then(async r => {
+    if (r.ok) await (await caches.open(CACHE)).put(key, r.clone());
+    return r;
+  });
+  e.waitUntil(net.catch(() => {}));
+
+  const saved = () => caches.open(CACHE).then(c => c.match(key));
+  // rede lenta: ao fim de 4 s usa a cópia guardada
+  const slow = new Promise(ok => setTimeout(ok, 4000)).then(saved);
+  e.respondWith(Promise.race([net, slow.then(r => r || net)]).catch(async () => (await saved()) || Response.error()));
 });
